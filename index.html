@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PenSec Framework — Professional WiFi and CCTV penetration testing dashboard for authorized security assessments." />
+  <meta name="keywords" content="penetration testing, WiFi security, CCTV audit, network security, cybersecurity" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>PenSec Framework — WiFi + CCTV Pentest Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     LEGAL DISCLAIMER MODAL
+══════════════════════════════════════════════════════════ -->
+<div id="disclaimer-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
+  <div class="modal-card modal-card--wide">
+    <div class="modal-header">
+      <span class="modal-icon">⚠</span>
+      <h2 id="disclaimer-title">Legal Disclaimer & Terms of Use</h2>
+    </div>
+    <div class="modal-body">
+      <div class="disclaimer-box">
+        <p><strong>FOR AUTHORIZED USE ONLY</strong></p>
+        <p>This framework is designed exclusively for:</p>
+        <ul>
+          <li>Authorized penetration testing on systems you own</li>
+          <li>Systems where you have explicit written permission from the owner</li>
+          <li>Controlled lab environments and security training</li>
+          <li>Academic research with proper institutional approval</li>
+        </ul>
+        <p><strong>WARNING:</strong> Unauthorized scanning, accessing, or testing any network, system, or device without explicit written permission is illegal under computer fraud and abuse laws in most jurisdictions (including the Computer Fraud and Abuse Act (CFAA), Computer Misuse Act, and similar laws worldwide). Violations may result in criminal prosecution, civil liability, and significant penalties.</p>
+        <p>By proceeding, you confirm that:</p>
+        <ul>
+          <li>You have legal authorization to test all targeted systems</li>
+          <li>You accept full responsibility for your use of this tool</li>
+          <li>You will use this tool ethically and lawfully</li>
+          <li>The authors of this framework are not liable for any misuse</li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="disclaimer-decline" class="btn btn-secondary" onclick="window.close()">Decline &amp; Exit</button>
+      <button id="disclaimer-accept" class="btn btn-primary" onclick="PenSec.acceptDisclaimer()">I Accept — Proceed</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     DETAIL MODAL (reused for camera/network details)
+══════════════════════════════════════════════════════════ -->
+<div id="detail-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="detail-modal-title">Details</h3>
+      <button class="modal-close-btn" onclick="PenSec.closeDetailModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="detail-modal-body" class="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="PenSec.closeDetailModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TOAST CONTAINER
+══════════════════════════════════════════════════════════ -->
+<div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════════════════════ -->
+<div id="app" class="app hidden">
+
+  <!-- SIDEBAR -->
+  <nav id="sidebar" class="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="sidebar-logo">
+      <div class="logo-icon">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="13" stroke="#00d4ff" stroke-width="1.5"/>
+          <path d="M14 4 L14 14 L22 14" stroke="#00d4ff" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="14" cy="14" r="3" fill="#00d4ff"/>
+          <path d="M8 8 Q14 2 20 8" stroke="#00d4ff" stroke-width="1" stroke-linecap="round" fill="none" opacity="0.5"/>
+          <path d="M5 11 Q14 1 23 11" stroke="#00d4ff" stroke-width="0.8" stroke-linecap="round" fill="none" opacity="0.3"/>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-name">PenSec</span>
+        <span class="logo-sub">Framework v2.0</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section-label">Navigation</div>
+    <ul class="nav-list" role="list">
+      <li>
+        <button class="nav-item active" id="nav-overview" onclick="PenSec.navigate('overview')" role="tab" aria-selected="true">
+          <span class="nav-icon">⬡</span><span class="nav-label">Overview</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" id="nav-wifi" onclick="PenSec.navigate('wifi')" role="tab">
+          <span class="nav-icon nav-icon--wifi">📡</span><span class="nav-label">WiFi Recon</span>
+          <span id="nav-wifi-badge" class="nav-badge hidden">0</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" id="nav-cctv" onclick="PenSec.navigate('cctv')" role="tab">
+          <span class="nav-icon nav-icon--cctv">📷</span><span class="nav-label">CCTV Scanner</span>
+          <span id="nav-cctv-badge" class="nav-badge hidden">0</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" id="nav-vulns" onclick="PenSec.navigate('vulns')" role="tab">
+          <span class="nav-icon">🔴</span><span class="nav-label">Vulnerabilities</span>
+          <span id="nav-vulns-badge" class="nav-badge hidden">0</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" id="nav-reports" onclick="PenSec.navigate('reports')" role="tab">
+          <span class="nav-icon">📋</span><span class="nav-label">Reports</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" id="nav-settings" onclick="PenSec.navigate('settings')" role="tab">
+          <span class="nav-icon">⚙</span><span class="nav-label">Settings</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="backend-status">
+        <span class="status-dot" id="backend-status-dot"></span>
+        <span id="backend-status-label">Demo Mode</span>
+      </div>
+      <div class="sidebar-version">Build 2025.08.07</div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT AREA -->
+  <div class="main-wrapper">
+
+    <!-- HEADER -->
+    <header class="header" role="banner">
+      <div class="header-left">
+        <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar" onclick="PenSec.toggleSidebar()">☰</button>
+        <div class="breadcrumb">
+          <span id="breadcrumb-text">Overview</span>
+        </div>
+      </div>
+      <div class="header-center">
+        <div class="header-stats">
+          <div class="header-stat">
+            <span class="header-stat-label">Target</span>
+            <span id="header-target" class="header-stat-value">Not set</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="header-stat">
+            <span class="header-stat-label">Networks</span>
+            <span id="header-networks" class="header-stat-value">0</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="header-stat">
+            <span class="header-stat-label">Cameras</span>
+            <span id="header-cameras" class="header-stat-value">0</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="header-stat">
+            <span class="header-stat-label">Findings</span>
+            <span id="header-findings" class="header-stat-value">0</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="header-time" id="header-time"></div>
+        <button class="btn btn-danger btn-sm" id="emergency-stop" onclick="PenSec.emergencyStop()">⬛ Stop All</button>
+      </div>
+    </header>
+
+    <!-- CONTENT PANELS -->
+    <main class="content" role="main">
+
+      <!-- ───────────────────── OVERVIEW ───────────────────── -->
+      <section id="panel-overview" class="panel active" aria-label="Overview">
+        <div class="panel-title-row">
+          <h1 class="panel-title">Security Assessment Overview</h1>
+          <div class="panel-actions">
+            <button class="btn btn-primary" id="quick-wifi-scan" onclick="PenSec.quickScan('wifi')">📡 WiFi Scan</button>
+            <button class="btn btn-secondary btn-amber" id="quick-cctv-scan" onclick="PenSec.quickScan('cctv')">📷 CCTV Scan</button>
+            <button class="btn btn-secondary" id="quick-report" onclick="PenSec.navigate('reports')">📋 Report</button>
+          </div>
+        </div>
+
+        <!-- Overview Stats Row -->
+        <div class="stats-grid" id="overview-stats">
+          <div class="stat-card stat-card--networks">
+            <div class="stat-card-icon">📡</div>
+            <div class="stat-card-value" id="stat-networks">0</div>
+            <div class="stat-card-label">Networks Found</div>
+            <div class="stat-card-sub" id="stat-networks-vuln">0 vulnerable</div>
+          </div>
+          <div class="stat-card stat-card--cameras">
+            <div class="stat-card-icon">📷</div>
+            <div class="stat-card-value" id="stat-cameras">0</div>
+            <div class="stat-card-label">Cameras Found</div>
+            <div class="stat-card-sub" id="stat-cameras-vuln">0 exposed</div>
+          </div>
+          <div class="stat-card stat-card--vulns">
+            <div class="stat-card-icon">🔴</div>
+            <div class="stat-card-value" id="stat-vulns">0</div>
+            <div class="stat-card-label">Vulnerabilities</div>
+            <div class="stat-card-sub" id="stat-vulns-critical">0 critical</div>
+          </div>
+          <div class="stat-card stat-card--risk">
+            <div class="stat-card-icon">⚡</div>
+            <div class="stat-card-value" id="stat-risk-score">—</div>
+            <div class="stat-card-label">Risk Score</div>
+            <div class="stat-card-sub" id="stat-risk-label">Not assessed</div>
+          </div>
+        </div>
+
+        <!-- Risk Gauge + Findings Timeline -->
+        <div class="overview-lower">
+          <!-- Risk Gauge -->
+          <div class="card card--gauge">
+            <div class="card-header"><h2 class="card-title">Risk Score</h2></div>
+            <div class="card-body gauge-body">
+              <div class="gauge-container" id="risk-gauge-container">
+                <svg class="gauge-svg" viewBox="0 0 200 120" id="risk-gauge-svg">
+                  <!-- Background arc -->
+                  <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1e2d4a" stroke-width="14" stroke-linecap="round"/>
+                  <!-- Filled arc -->
+                  <path id="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#00d4ff" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"/>
+                  <!-- Score text -->
+                  <text x="100" y="95" text-anchor="middle" class="gauge-score" id="gauge-score-text">—</text>
+                  <text x="100" y="112" text-anchor="middle" class="gauge-label-text" id="gauge-label-text">No Data</text>
+                </svg>
+              </div>
+              <div class="gauge-legend">
+                <span class="legend-item"><span class="legend-dot legend-dot--low"></span>Low (0–39)</span>
+                <span class="legend-item"><span class="legend-dot legend-dot--medium"></span>Medium (40–69)</span>
+                <span class="legend-item"><span class="legend-dot legend-dot--high"></span>High (70–89)</span>
+                <span class="legend-item"><span class="legend-dot legend-dot--critical"></span>Critical (90–100)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Findings Timeline -->
+          <div class="card card--timeline">
+            <div class="card-header"><h2 class="card-title">Recent Findings</h2></div>
+            <div class="card-body">
+              <div id="findings-timeline" class="findings-timeline">
+                <div class="timeline-empty">No findings yet. Run a scan to discover vulnerabilities.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── WIFI RECON ───────────────────── -->
+      <section id="panel-wifi" class="panel" aria-label="WiFi Recon">
+        <div class="panel-title-row">
+          <h1 class="panel-title">
+            <span class="panel-title-icon wifi-color">📡</span>
+            WiFi Recon &amp; Auditing
+          </h1>
+          <div class="panel-actions">
+            <span class="status-dot" id="wifi-scan-indicator"></span>
+            <button class="btn btn-primary" id="wifi-scan-start">▶ Start Scan</button>
+            <button class="btn btn-danger" id="wifi-scan-stop" disabled>⬛ Stop</button>
+          </div>
+        </div>
+
+        <!-- Configuration Row -->
+        <div class="config-row">
+          <div class="card config-card">
+            <div class="card-header"><h2 class="card-title">Target Configuration</h2></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="wifi-interface">Interface</label>
+                  <select class="form-select" id="wifi-interface">
+                    <option value="wlan0">wlan0</option>
+                    <option value="wlan1">wlan1</option>
+                    <option value="wlan0mon">wlan0mon (monitor)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="wifi-channel">Channel</label>
+                  <select class="form-select" id="wifi-channel">
+                    <option value="all">All Channels</option>
+                    <option value="2ghz">2.4 GHz Only</option>
+                    <option value="5ghz">5 GHz Only</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="wifi-timeout">Scan Duration (s)</label>
+                  <input class="form-input" id="wifi-timeout" type="number" value="60" min="10" max="600" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="wifi-bssid-filter">BSSID Filter</label>
+                  <input class="form-input" id="wifi-bssid-filter" type="text" placeholder="AA:BB:CC:DD:EE:FF (optional)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card config-card">
+            <div class="card-header"><h2 class="card-title">Active Modules</h2></div>
+            <div class="card-body">
+              <div class="module-toggles">
+                <label class="toggle-row">
+                  <span class="toggle-label">AP Discovery</span>
+                  <input type="checkbox" class="toggle-input wifi-module-toggle" data-module="ap_discovery" id="mod-ap-discovery" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">WPS Audit</span>
+                  <input type="checkbox" class="toggle-input wifi-module-toggle" data-module="wps_audit" id="mod-wps-audit" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">Evil Twin Detect</span>
+                  <input type="checkbox" class="toggle-input wifi-module-toggle" data-module="evil_twin" id="mod-evil-twin" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">PMKID Capture</span>
+                  <input type="checkbox" class="toggle-input wifi-module-toggle" data-module="pmkid" id="mod-pmkid" />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">Handshake Capture</span>
+                  <input type="checkbox" class="toggle-input wifi-module-toggle" data-module="handshake" id="mod-handshake" />
+                  <span class="toggle-switch"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scanner Animation + Log -->
+        <div class="scan-row">
+          <div class="scanner-animation" id="wifi-scanner-anim">
+            <div class="radar-circle radar-c1"></div>
+            <div class="radar-circle radar-c2"></div>
+            <div class="radar-circle radar-c3"></div>
+            <div class="radar-sweep"></div>
+            <div class="radar-center"></div>
+          </div>
+          <div class="card card--terminal flex-1">
+            <div class="card-header">
+              <h2 class="card-title">Scan Output</h2>
+              <button class="btn btn-icon" onclick="document.getElementById('wifi-log-output').innerHTML=''" title="Clear log">🗑</button>
+            </div>
+            <div class="terminal" id="wifi-log-output" role="log" aria-live="polite">
+              <div class="log-line log-muted">// Ready. Configure scan options and click Start Scan.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Networks Table -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Discovered Networks</h2>
+            <span class="card-count" id="wifi-network-count">0 networks</span>
+          </div>
+          <div class="card-body card-body--table">
+            <table class="data-table" id="wifi-networks-table">
+              <thead>
+                <tr>
+                  <th>SSID</th><th>BSSID</th><th>Ch</th><th>Signal</th>
+                  <th>Encryption</th><th>WPS</th><th>Vendor</th><th>Risk</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="wifi-networks-tbody">
+                <tr class="table-empty-row"><td colspan="9">No networks discovered yet. Start a scan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── CCTV SCANNER ───────────────────── -->
+      <section id="panel-cctv" class="panel" aria-label="CCTV Scanner">
+        <div class="panel-title-row">
+          <h1 class="panel-title">
+            <span class="panel-title-icon cctv-color">📷</span>
+            CCTV &amp; IP Camera Scanner
+          </h1>
+          <div class="panel-actions">
+            <span class="status-dot" id="cctv-scan-indicator"></span>
+            <button class="btn btn-amber" id="cctv-scan-start">▶ Start CCTV Scan</button>
+            <button class="btn btn-danger" id="cctv-scan-stop" disabled>⬛ Stop</button>
+          </div>
+        </div>
+
+        <div class="config-row">
+          <div class="card config-card">
+            <div class="card-header"><h2 class="card-title">Target Range</h2></div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="cctv-target">IP Range (CIDR)</label>
+                  <input class="form-input" id="cctv-target" type="text" value="192.168.1.0/24" placeholder="192.168.0.0/24" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cctv-ports">Ports</label>
+                  <input class="form-input" id="cctv-ports" type="text" value="80,443,554,8080,8554,34567,37777" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cctv-threads">Threads</label>
+                  <input class="form-input" id="cctv-threads" type="number" value="50" min="1" max="200" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cctv-timeout-field">Timeout (s)</label>
+                  <input class="form-input" id="cctv-timeout-field" type="number" value="3" min="1" max="30" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card config-card">
+            <div class="card-header"><h2 class="card-title">Active Modules</h2></div>
+            <div class="card-body">
+              <div class="module-toggles">
+                <label class="toggle-row">
+                  <span class="toggle-label">Camera Discovery</span>
+                  <input type="checkbox" class="toggle-input cctv-module-toggle" data-module="discovery" id="cctv-mod-discovery" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">Default Creds Test</span>
+                  <input type="checkbox" class="toggle-input cctv-module-toggle" data-module="default_creds" id="cctv-mod-creds" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">RTSP Enumeration</span>
+                  <input type="checkbox" class="toggle-input cctv-module-toggle" data-module="rtsp_enum" id="cctv-mod-rtsp" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">Firmware Check</span>
+                  <input type="checkbox" class="toggle-input cctv-module-toggle" data-module="firmware" id="cctv-mod-firmware" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-label">CVE Lookup</span>
+                  <input type="checkbox" class="toggle-input cctv-module-toggle" data-module="cve_lookup" id="cctv-mod-cve" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scan-row">
+          <div class="scanner-animation scanner-animation--amber" id="cctv-scanner-anim">
+            <div class="radar-circle radar-c1"></div>
+            <div class="radar-circle radar-c2"></div>
+            <div class="radar-circle radar-c3"></div>
+            <div class="radar-sweep radar-sweep--amber"></div>
+            <div class="radar-center radar-center--amber"></div>
+          </div>
+          <div class="card card--terminal flex-1">
+            <div class="card-header">
+              <h2 class="card-title">Scan Output</h2>
+              <button class="btn btn-icon" onclick="document.getElementById('cctv-log-output').innerHTML=''" title="Clear log">🗑</button>
+            </div>
+            <div class="terminal" id="cctv-log-output" role="log" aria-live="polite">
+              <div class="log-line log-muted">// Ready. Set target range and click Start CCTV Scan.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Discovered Cameras</h2>
+            <span class="card-count" id="cctv-camera-count">0 cameras</span>
+          </div>
+          <div class="card-body card-body--table">
+            <table class="data-table" id="cctv-cameras-table">
+              <thead>
+                <tr>
+                  <th>IP Address</th><th>Port</th><th>Manufacturer</th><th>Model</th>
+                  <th>Firmware</th><th>Credentials</th><th>RTSP</th><th>CVEs</th><th>Risk</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="cctv-cameras-tbody">
+                <tr class="table-empty-row"><td colspan="10">No cameras discovered yet. Start a scan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── VULNERABILITIES ───────────────────── -->
+      <section id="panel-vulns" class="panel" aria-label="Vulnerabilities">
+        <div class="panel-title-row">
+          <h1 class="panel-title">
+            <span class="panel-title-icon">🔴</span>
+            Vulnerability Report
+          </h1>
+          <div class="panel-actions">
+            <select class="form-select form-select--sm" id="vuln-filter-severity" onchange="PenSec.filterVulns()">
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <select class="form-select form-select--sm" id="vuln-filter-category" onchange="PenSec.filterVulns()">
+              <option value="all">All Categories</option>
+              <option value="WiFi">WiFi</option>
+              <option value="CCTV">CCTV</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="vulns-container">
+          <div class="vuln-empty-state">
+            <div class="empty-icon">🔍</div>
+            <p>No vulnerabilities found yet.</p>
+            <p class="empty-sub">Run a WiFi or CCTV scan to identify security issues.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── REPORTS ───────────────────── -->
+      <section id="panel-reports" class="panel" aria-label="Reports">
+        <div class="panel-title-row">
+          <h1 class="panel-title">
+            <span class="panel-title-icon">📋</span>
+            Report Generator
+          </h1>
+        </div>
+
+        <div class="config-row">
+          <div class="card config-card config-card--wide">
+            <div class="card-header"><h2 class="card-title">Report Configuration</h2></div>
+            <div class="card-body">
+              <div class="form-grid form-grid--4">
+                <div class="form-group">
+                  <label class="form-label" for="report-client">Client Name</label>
+                  <input class="form-input" id="report-client" type="text" placeholder="ACME Corporation" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="report-tester">Tester Name</label>
+                  <input class="form-input" id="report-tester" type="text" placeholder="Your Name" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="report-scope">Scope</label>
+                  <input class="form-input" id="report-scope" type="text" placeholder="192.168.1.0/24, Building A WiFi" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="report-date">Assessment Date</label>
+                  <input class="form-input" id="report-date" type="date" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Report Type</label>
+                <div class="radio-group" role="radiogroup">
+                  <label class="radio-label">
+                    <input type="radio" name="report-type" value="technical" id="report-type-tech" checked class="radio-input" />
+                    <span class="radio-custom"></span>
+                    Technical Report (Full details)
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="report-type" value="executive" id="report-type-exec" class="radio-input" />
+                    <span class="radio-custom"></span>
+                    Executive Summary (Management)
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="report-type" value="compliance" id="report-type-compliance" class="radio-input" />
+                    <span class="radio-custom"></span>
+                    Compliance Report (ISO 27001)
+                  </label>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="generate-report-btn" onclick="PenSec.generateReport()">📄 Generate Report</button>
+                <button class="btn btn-secondary" id="export-json-btn" onclick="PenSec.exportJSON()">⬇ Export JSON</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Report Preview -->
+        <div class="card" id="report-preview-card" style="display:none;">
+          <div class="card-header">
+            <h2 class="card-title">Report Preview</h2>
+            <button class="btn btn-primary btn-sm" onclick="PenSec.downloadReport()">⬇ Download HTML</button>
+          </div>
+          <div class="card-body">
+            <iframe id="report-preview-iframe" class="report-iframe" title="Report Preview"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── SETTINGS ───────────────────── -->
+      <section id="panel-settings" class="panel" aria-label="Settings">
+        <div class="panel-title-row">
+          <h1 class="panel-title">
+            <span class="panel-title-icon">⚙</span>
+            Settings
+          </h1>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">API Keys</h2></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="form-label" for="shodan-api-key">Shodan API Key</label>
+                <input class="form-input" id="shodan-api-key" type="password" placeholder="Enter Shodan API key" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="nvd-api-key">NVD API Key (CVE Lookup)</label>
+                <input class="form-input" id="nvd-api-key" type="password" placeholder="Enter NVD API key" />
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="PenSec.saveSettings()">Save API Keys</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Backend Connection</h2></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="form-label" for="backend-url">Backend URL</label>
+                <input class="form-input" id="backend-url" type="text" value="http://localhost:5000" placeholder="http://localhost:5000" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="backend-api-token">API Token</label>
+                <input class="form-input" id="backend-api-token" type="password" placeholder="Optional auth token" />
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="PenSec.testBackendConnection()">Test Connection</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Scan Defaults</h2></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="form-label" for="wordlist-path">Credential Wordlist</label>
+                <input class="form-input" id="wordlist-path" type="text" placeholder="/usr/share/wordlists/camera-creds.txt" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="output-dir">Output Directory</label>
+                <input class="form-input" id="output-dir" type="text" placeholder="/opt/pensec/output" />
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">Auto-generate report after scan</span>
+                <input type="checkbox" class="toggle-input" id="auto-report" />
+                <span class="toggle-switch"></span>
+              </div>
+              <div class="toggle-row" style="margin-top:1rem;">
+                <span class="toggle-label">Aggressive mode (faster, noisier)</span>
+                <input type="checkbox" class="toggle-input" id="aggressive-mode" />
+                <span class="toggle-switch"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" style="margin-top:1rem;" onclick="PenSec.saveSettings()">Save Defaults</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">About</h2></div>
+            <div class="card-body about-card">
+              <div class="about-logo">PenSec Framework</div>
+              <div class="about-version">Version 2.0.0 — Build 2025.08.07</div>
+              <p class="about-desc">A professional WiFi and CCTV security assessment framework for authorized penetration testing.</p>
+              <div class="about-links">
+                <span class="about-badge">WiFi Modules: 5</span>
+                <span class="about-badge">CCTV Modules: 5</span>
+                <span class="about-badge">CVE DB: 25+ entries</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- /.main-wrapper -->
+</div><!-- /#app -->
+
+<script src="modules/wifi.js"></script>
+<script src="modules/cctv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
